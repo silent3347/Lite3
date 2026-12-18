@@ -71,15 +71,22 @@ def decode(frame):
     return image
 
 
-def check_cameras(camera, out):
+def check_cameras(camera, out, stop=None):
     lines = []
     success = True
     for kind in ("arm", "wide_angle", "depth"):
+        if stop is not None and stop.is_set():
+            return False
         try:
             # 首帧可能需要等待相机启动。间隔取两帧，检查同一来源的画面是否更新。
             first = read_frame(camera, kind, 10)
-            time.sleep(0.4)
+            if stop is None:
+                time.sleep(0.4)
+            elif stop.wait(0.4):
+                return False
             frame = read_frame(camera, kind, 5)
+            if stop is not None and stop.is_set():
+                return False
             image = decode(frame)
             if not updated(first, frame):
                 raise ValueError("未检测到画面更新")
